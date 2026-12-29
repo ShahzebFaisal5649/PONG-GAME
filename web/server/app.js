@@ -47,9 +47,14 @@ const routes = {
         fail(422, 'The replay did not match, so this score was not saved.');
       const day = ticket.board === 'daily' ? ticket.day : '';
       await db.query(
-        `insert into scores (user_id, board, day, points, left_score, right_score, rally, seconds)
-         values ($1,$2,$3,$4,$5,$6,$7,$8)`,
-        [me.id, ticket.board, day, result.points, result.left, result.right, result.rally, Math.round(result.ticks / 120)]);
+        `insert into scores (user_id, board, day, points, left_score, right_score, rally, seconds, seed, inputs)
+         values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+        [me.id, ticket.board, day, result.points, result.left, result.right, result.rally, Math.round(result.ticks / 120), ticket.seed, body.inputs]);
+      // Only the run shown on the leaderboard keeps its inputs.
+      await db.query(
+        `update scores set inputs=null where user_id=$1 and board=$2 and day=$3
+         and id <> (select id from scores where user_id=$1 and board=$2 and day=$3 order by points desc, seconds, id limit 1)`,
+        [me.id, ticket.board, day]);
       return result;
     },
   },
@@ -58,12 +63,27 @@ const routes = {
     async run({ db, me, query }) {
       const board = boardId(query.board || 'daily'), day = board === 'daily' ? today() : '';
       const rows = await db.query(
-        `select u.id, u.name, s.points, s.left_score, s.right_score, s.rally, s.seconds from (
-           select distinct on (user_id) * from scores where board=$1 and day=$2 order by user_id, points desc, seconds
-         ) s join users u on u.id=s.user_id order by s.points desc, s.seconds limit 100`, [board, day]);
+        `select u.id, u.name, s.id as score, s.points, s.left_score, s.right_score, s.rally, s.seconds,
+           (s.inputs is not null and s.day <> $3) as replay from (
+           select distinct on (user_id) * from scores where board=$1 and day=$2 order by user_id, points desc, seconds, id
+         ) s join users u on u.id=s.user_id order by s.points desc, s.seconds limit 1000`, [board, day, today()]);
       const show = ({ id, ...r }, i) => ({ ...r, rank: i + 1, you: id === me?.id });
       const mine = me ? rows.findIndex(r => r.id === me.id) : -1;
       return { board, day, rows: rows.slice(0, 15).map(show), you: mine >= 15 ? show(rows[mine], mine) : null };
+    },
+  },
+  // The run behind a leaderboard row. Today's court has the same serves for everyone, so its
+  // runs stay private until the day is over; otherwise they could be copied and submitted.
+  'GET /replay': {
+    public: true,
+    async run({ db, query, ip }) {
+      await rateLimit(db, `replay:${ip}`, 300, 3600);
+      if (!/^\d{1,9}$/.test(query.id || '')) fail(400, 'Unknown replay.');
+      const [row] = await db.query(
+        `select s.board, s.day, s.seed, s.inputs, s.points, u.name from scores s join users u on u.id=s.user_id
+         where s.id=$1 and s.inputs is not null and s.day <> $2`, [Number(query.id), today()]);
+      if (!row) fail(404, 'That replay is not available.');
+      return { ...row, seed: Number(row.seed) };
     },
   },
   // Which ladder rounds you have beaten, taken from verified scores.

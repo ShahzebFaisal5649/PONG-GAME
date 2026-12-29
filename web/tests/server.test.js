@@ -60,3 +60,43 @@ test('scores need a ticket, enough time and a matching replay', async t => {
   assert.deepEqual(Object.keys(await tablesBySchema(db)), ['pong_classic']);
   await db.close();
 });
+
+test('a leaderboard run can be watched, except on today\'s court', async t => {
+  const db = await migrate(await connectPglite());
+  const bo = client(handle, db, 'pong-classic');
+  await bo('POST', '/signup', { name: 'Bo', password: 'correct horse' });
+  const submit = async board => {
+    const { ticket, seed } = (await bo('POST', '/ticket', { board })).data;
+    const played = play(board === 'daily' ? daily() : LADDER[0], seed);
+    t.mock.timers.enable({ apis: ['Date'], now: Date.now() + 700 * 1000 });
+    const saved = await bo('POST', '/score', { ticket, inputs: played.inputs });
+    t.mock.timers.reset();
+    assert.equal(saved.status, 200);
+    return { ...played, seed };
+  };
+  const first = await submit('r1'), second = await submit('r1');
+  const [row] = (await bo('GET', '/board', null, { board: 'r1' })).data.rows;
+  assert.equal(row.replay, true);
+  const replay = (await bo('GET', '/replay', null, { id: String(row.score) })).data;
+  const best = first.points >= second.points ? first : second;
+  assert.deepEqual([replay.name, replay.seed, replay.inputs, replay.points], ['Bo', best.seed, best.inputs, best.points]);
+  const [{ kept }] = await db.query('select count(inputs) as kept from scores');
+  assert.equal(Number(kept), 1);
+
+  await submit('daily');
+  const [mine] = (await bo('GET', '/board', null, { board: 'daily' })).data.rows;
+  assert.equal(mine.replay, false);
+  assert.equal((await bo('GET', '/replay', null, { id: String(mine.score) })).status, 404);
+  assert.equal((await bo('GET', '/replay', null, { id: '1 or 1=1' })).status, 400);
+  await db.close();
+});
+
+test('a database from the first version gains the replay columns', async () => {
+  const db = await connectPglite();
+  await migrate(db);
+  await db.query('alter table pong_classic.scores drop column inputs');
+  await db.query('update meta set version=1');
+  await migrate(db);
+  await db.query('select inputs from scores');
+  await db.close();
+});

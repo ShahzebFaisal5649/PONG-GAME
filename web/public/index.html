@@ -3,48 +3,89 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Pong Classic: climb the arcade ladder</title>
-  <meta name="description" content="Flat-court Pong on an arcade cabinet. Beat five computer rivals, play the daily court, or share the keyboard with a friend. Leaderboard scores are checked by replaying the match.">
+  <meta name="theme-color" content="#050805">
+  <title>Pong Classic: the arcade cabinet</title>
+  <meta name="description" content="Pong on an arcade cabinet with a CRT screen. Beat five computer rivals, play the daily court, run a tournament and watch replays. Leaderboard scores are checked by replaying the match.">
   <link rel="icon" href="icon.svg">
+  <link rel="preload" href="fonts/vt323-400.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="css/app.css">
-  <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+  <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","three/addons/":"./vendor/addons/"}}</script>
 </head>
 <body>
   <a class="skip" href="#play">Skip to the game</a>
   <header class="top">
-    <h1><img src="icon.svg" alt="" width="34" height="34">Pong Classic</h1>
+    <a class="brand" href="#play"><img src="icon.svg" alt="" width="34" height="34">Pong Classic</a>
+    <nav aria-label="Sections">
+      <a href="#play">Play</a><a href="#ladder">Ladder</a><a href="#tournament">Tournament</a><a href="#scores">Scores</a><a href="#replays">Replays</a><a href="#service">Service menu</a>
+    </nav>
     <div class="row">
-      <button class="btn small" id="sound" aria-pressed="true">Sound on</button>
-      <button class="btn small" id="view" aria-pressed="false">Flat screen</button>
-      <button class="btn" id="account">Sign in</button>
+      <button class="btn small ghost" id="sound" aria-pressed="true">Sound on</button>
+      <button class="btn small ghost" id="view" aria-pressed="false">Flat screen</button>
+      <button class="btn small" id="account">Sign in</button>
     </div>
   </header>
   <main>
     <section id="play" aria-label="Game">
-      <div class="stage" id="stage">
-        <canvas id="court" width="900" height="560" aria-label="Pong court"></canvas>
-        <div class="overlay" id="overlay"></div>
-      </div>
-      <div class="bar">
-        <p id="status" role="status">Pick a match to start.</p>
-        <div class="row" id="controls" hidden>
-          <button class="btn small" id="pause">Pause</button>
-          <button class="btn small" id="quit">Leave match</button>
+      <div class="machine">
+        <div class="stage three loading" id="stage">
+          <canvas id="court" width="900" height="560" aria-label="Pong court"></canvas>
+          <p class="boot" aria-hidden="true">Warming up the tube</p>
+          <div class="overlay" id="overlay"></div>
+        </div>
+        <div class="bar">
+          <p id="status" role="status">Pick a match to start.</p>
+          <div class="row" id="controls" hidden>
+            <div class="row" id="playback" hidden>
+              <input type="range" id="scrub" min="0" value="0" aria-label="Position in the replay">
+              <output id="clock">0:00</output>
+              <select id="speed" aria-label="Replay speed"><option value="0.5">0.5x</option><option value="1" selected>1x</option><option value="2">2x</option><option value="4">4x</option></select>
+            </div>
+            <button class="btn small" id="pause">Pause</button>
+            <button class="btn small ghost" id="quit">Leave match</button>
+          </div>
+        </div>
+        <div class="pad" id="pad" hidden>
+          <button class="btn" data-dir="-1">Up</button><button class="btn" data-dir="1">Down</button>
         </div>
       </div>
-      <div class="pad" id="pad" hidden>
-        <button class="btn" data-dir="-1">Up</button><button class="btn" data-dir="1">Down</button>
+      <div class="coin card">
+        <h1>Insert coin</h1>
+        <p>The 1970s paddle game on a cabinet of its own: five rivals to beat, one court a day, and a tournament for the room.</p>
+        <button class="btn primary big" id="quick-next">Play Rookie</button>
+        <button class="btn big" id="quick-daily">Today's court</button>
+        <button class="btn big" id="quick-two">Two players</button>
+        <p class="keys" id="keys"></p>
+        <h2>Your record</h2>
+        <div id="record"></div>
       </div>
-      <p class="keys">Move with <kbd>W</kbd> <kbd>S</kbd> or the arrow keys, or drag on the screen. <kbd>Space</kbd> pauses. In two player mode the right side uses the arrows.</p>
     </section>
-    <aside class="side">
-      <section class="card" aria-labelledby="ladder-h"><h2 id="ladder-h">Arcade ladder</h2><ol id="ladder" class="ladder"></ol></section>
-      <section class="card" aria-labelledby="daily-h"><h2 id="daily-h">Today's court</h2><div id="daily"></div></section>
+
+    <section class="block" id="ladder" aria-labelledby="ladder-h">
+      <h2 id="ladder-h">Arcade ladder</h2>
+      <ol id="ladder-list" class="ladder"></ol>
+    </section>
+
+    <div class="block two">
+      <section class="card" aria-labelledby="daily-h">
+        <h2 id="daily-h">Today's court</h2>
+        <div id="daily"></div>
+        <button class="btn primary" id="daily-play">Play today's court</button>
+      </section>
       <section class="card" aria-labelledby="free-h"><h2 id="free-h">Free play</h2><form id="free"></form></section>
-      <section class="card" aria-labelledby="board-h"><h2 id="board-h">Leaderboard</h2><div id="board"></div></section>
-      <section class="card" aria-labelledby="record-h"><h2 id="record-h">Your record</h2><div id="record"></div></section>
-    </aside>
+    </div>
+
+    <section class="block card" id="tournament" aria-labelledby="cup-h"><h2 id="cup-h">Tournament night</h2><div id="cup"></div></section>
+
+    <section class="block card" id="scores" aria-labelledby="board-h"><h2 id="board-h">Leaderboard</h2><div id="board"></div></section>
+
+    <section class="block two" id="replays">
+      <div class="card"><h2>Recent matches</h2><div id="history"></div></div>
+      <div class="card"><h2>Score sheet</h2><h3 id="report-title">Last match</h3><div id="report"></div></div>
+    </section>
+
+    <section class="block card" id="service" aria-labelledby="service-h"><h2 id="service-h">Service menu</h2><div id="service-body" class="service"></div></section>
   </main>
+  <footer><p>Pong Classic. The browser runs the same C++ rules as the Windows program. Lighting and textures by <a href="https://polyhaven.com">Poly Haven</a> (CC0).</p></footer>
   <noscript><p>Pong Classic needs JavaScript to run.</p></noscript>
   <script type="module" src="js/main.js"></script>
 </body>

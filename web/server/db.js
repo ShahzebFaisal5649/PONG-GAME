@@ -3,7 +3,7 @@
 // qualified here: a pooled connection cannot rely on a session search_path.
 import { NAME, TABLES, SCHEMA, SCHEMA_VERSION, LOCK } from './schema.js';
 
-const TABLE_REF = new RegExp(`\\b(from|join|into|update|references|on|table if not exists)\\s+(${TABLES.join('|')})\\b`, 'gi');
+const TABLE_REF = new RegExp(`\\b(from|join|into|update|references|on|alter table|table if not exists)\\s+(${TABLES.join('|')})\\b`, 'gi');
 export const qualify = sql => sql.replace(TABLE_REF, `$1 ${NAME}.$2`);
 
 async function connectPg(url) {

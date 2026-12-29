@@ -1,7 +1,7 @@
 // Every table of this app lives in the "pong_classic" schema of the shared database.
 export const NAME = 'pong_classic';
 export const TABLES = ['users', 'sessions', 'rate_limits', 'meta', 'tickets', 'scores'];
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 export const LOCK = 72700503;
 export const SCHEMA = [
   `create table if not exists meta (id int primary key, version int not null)`,
@@ -21,4 +21,7 @@ export const SCHEMA = [
      right_score int not null, rally int not null, seconds int not null,
      created_at timestamptz not null default now())`,
   `create index if not exists scores_board on scores (board, day, points)`,
+  // Version 2: the inputs of each player's best run, so it can be watched.
+  `alter table scores add column if not exists seed bigint`,
+  `alter table scores add column if not exists inputs text`,
 ];

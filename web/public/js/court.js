@@ -1,71 +1,101 @@
-// Draws a match onto the 900x560 canvas that is both the flat view and the cabinet screen.
+// Draws a match onto the 900x560 canvas that is both the flat view and the cabinet's tube.
 import { ARENAS } from './rules.js';
 
-const INK = '#141210', CREAM = '#f4ecd8', ORANGE = '#ff6a35', TEAL = '#63c7b8', DIM = '#8d846f';
+const BLACK = '#050805', GREEN = '#39ff6a', SOFT = '#1c8a3a', FAINT = '#0f4a20', RIVAL = '#e6dcc0';
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-const slab = size => `${size}px 'Alfa Slab One', Georgia, serif`;
-const mono = size => `600 ${size}px 'Plex Mono', monospace`;
+const tube = size => `${size}px 'VT323', ui-monospace, monospace`;
+
+// Where the ball would travel if nothing but the walls got in the way (practice guide).
+export function path(s, face = s.vx > 0 ? 858 - 9 : 42 + 9) {
+  const out = [[s.x, s.y]];
+  let { x, y, vx, vy } = s;
+  for (let bounces = 0; vx && bounces < 6; bounces++) {
+    const toFace = (face - x) / vx, toWall = vy ? ((vy > 0 ? 551 : 9) - y) / vy : Infinity;
+    if (toFace < 0) break;
+    const t = Math.min(toFace, Math.max(0, toWall));
+    x += vx * t; y += vy * t;
+    out.push([x, y]);
+    if (t === toFace) break;
+    vy = -vy;
+  }
+  return out;
+}
 
 export function createCourt(canvas) {
   const g = canvas.getContext('2d');
   let trail = [], flash = 0;
-  const text = (s, x, y, font, colour = CREAM) => { g.font = font; g.fillStyle = colour; g.textAlign = 'center'; g.fillText(s, x, y); };
+  const options = { scanlines: false };  // the 3D tube draws its own
+  const text = (s, x, y, size, colour = GREEN) => { g.font = tube(size); g.fillStyle = colour; g.textAlign = 'center'; g.fillText(s, x, y); };
+  const clear = () => { g.fillStyle = BLACK; g.fillRect(0, 0, 900, 560); };
+  const scanlines = () => {
+    if (!options.scanlines) return;
+    g.fillStyle = 'rgba(0,0,0,.28)';
+    for (let y = 0; y < 560; y += 4) g.fillRect(0, y, 900, 2);
+  };
 
-  function title() {
-    g.fillStyle = INK;
-    g.fillRect(0, 0, 900, 560);
-    text('PONG', 450, 260, slab(150), ORANGE);
-    text('CLASSIC', 450, 340, slab(62));
-    text('FIVE RIVALS  ·  ONE DAILY COURT  ·  TWO PLAYERS', 450, 420, mono(22), DIM);
+  function title(blink = true) {
+    clear();
+    text('PONG', 450, 250, 230);
+    text('C L A S S I C', 450, 330, 72, RIVAL);
+    if (blink) text('PRESS PLAY', 450, 440, 54);
+    text('FIVE RIVALS  -  DAILY COURT  -  TOURNAMENT NIGHT', 450, 512, 30, SOFT);
+    scanlines();
   }
 
   function draw(s, info) {
-    g.fillStyle = INK;
-    g.fillRect(0, 0, 900, 560);
-    if (flash > 0) { g.fillStyle = `rgba(244,236,216,${flash * 0.25})`; g.fillRect(0, 0, 900, 560); flash -= 0.08; }
-    g.fillStyle = '#4a443a';
-    for (let y = 8; y < 560; y += 32) g.fillRect(447, y, 6, 18);
-    text(String(s.leftScore), 340, 90, slab(72), ORANGE);
-    text(String(s.rightScore), 560, 90, slab(72), TEAL);
-    text(info.left, 200, 36, mono(18), DIM);
-    text(info.right, 700, 36, mono(18), DIM);
+    clear();
+    if (flash > 0) { g.fillStyle = `rgba(57,255,106,${flash * 0.22})`; g.fillRect(0, 0, 900, 560); flash -= 0.08; }
+    g.fillStyle = SOFT;
+    g.fillRect(12, 2, 876, 3); g.fillRect(12, 555, 876, 3);
+    for (let y = 12; y < 500; y += 32) g.fillRect(447, y, 6, 18);
+    text(String(s.leftScore), 340, 100, 108);
+    text(String(s.rightScore), 560, 100, 108, RIVAL);
+    text(info.left, 190, 44, 30, SOFT);
+    text(info.right, 710, 44, 30, SOFT);
 
     for (const b of s.blocks) {
-      g.fillStyle = '#b9ad90';
+      g.fillStyle = FAINT;
       g.fillRect(b.x - b.w / 2, b.y - b.h / 2, b.w, b.h);
-      g.fillStyle = INK;
-      for (let y = b.y - b.h / 2 + 14; y < b.y + b.h / 2; y += 16) g.fillRect(b.x - b.w / 2, y, b.w, 2);
+      g.strokeStyle = GREEN; g.lineWidth = 3;
+      g.strokeRect(b.x - b.w / 2, b.y - b.h / 2, b.w, b.h);
     }
     if (s.token) {
-      g.strokeStyle = CREAM;
-      g.lineWidth = 3;
-      g.beginPath();
-      g.arc(s.tokenX, s.tokenY, 16, 0, Math.PI * 2);
-      g.stroke();
-      text(['', 'W', 'S', '-'][s.token], s.tokenX, s.tokenY + 7, mono(20));
-      text(['', 'WIDE PADDLE', 'SLOW BALL', 'SHRINK RIVAL'][s.token], s.tokenX, s.tokenY + 36, mono(13), DIM);
+      g.strokeStyle = GREEN; g.lineWidth = 3;
+      g.strokeRect(s.tokenX - 16, s.tokenY - 16, 32, 32);
+      text(['', 'W', 'S', '-'][s.token], s.tokenX, s.tokenY + 10, 34);
+      text(['', 'WIDE PADDLE', 'SLOW BALL', 'SHRINK RIVAL'][s.token], s.tokenX, s.tokenY + 40, 22, SOFT);
     }
-    g.fillStyle = ORANGE;
+    if (info.guide && !info.banner) {
+      g.strokeStyle = SOFT; g.lineWidth = 3; g.setLineDash([4, 12]);
+      g.beginPath();
+      path(s).forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
+      g.stroke();
+      g.setLineDash([]);
+    }
+    g.fillStyle = GREEN;
     g.fillRect(30, s.leftY - s.leftH / 2, 12, s.leftH);
-    g.fillStyle = TEAL;
+    g.fillStyle = RIVAL;
     g.fillRect(858, s.rightY - s.rightH / 2, 12, s.rightH);
 
-    if (!calm()) {
+    if (!calm()) {  // phosphor afterglow behind the ball
       trail.push([s.x, s.y]);
-      if (trail.length > 7) trail.shift();
-      trail.forEach(([x, y], i) => { if (Math.hypot(x - s.x, y - s.y) < 140) { g.fillStyle = `rgba(244,236,216,${i / 22})`; g.fillRect(x - 7, y - 7, 14, 14); } });
+      if (trail.length > 9) trail.shift();
+      trail.forEach(([x, y], i) => { if (Math.hypot(x - s.x, y - s.y) < 170) { g.fillStyle = `rgba(57,255,106,${(i / trail.length) * 0.35})`; g.fillRect(x - 8, y - 8, 16, 16); } });
     }
-    g.fillStyle = CREAM;
+    g.fillStyle = '#d8ffe2';
     g.fillRect(s.x - 9, s.y - 9, 18, 18);
-    text(`${info.arena.toUpperCase()}  ·  FIRST TO ${info.target}  ·  RALLY ${s.rally}`, 450, 542, mono(16), DIM);
+    text(`${info.arena.toUpperCase()}  -  FIRST TO ${info.target}  -  RALLY ${s.rally}`, 450, 540, 28, SOFT);
+    if (info.tag) text(info.tag, 450, 148, 34, RIVAL);
     if (info.banner) {
-      g.fillStyle = 'rgba(20,18,16,.82)';
-      g.fillRect(0, 210, 900, 130);
-      text(info.banner, 450, 296, slab(56), info.bannerColour || CREAM);
+      g.fillStyle = 'rgba(5,8,5,.86)';
+      g.fillRect(0, 205, 900, 140);
+      text(info.banner, 450, 302, 100);
     }
+    scanlines();
   }
 
   return {
+    options,
     title,
     draw,
     flash() { if (!calm()) flash = 1; },
