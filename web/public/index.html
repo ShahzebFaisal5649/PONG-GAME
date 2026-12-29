@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pong Classic: climb the arcade ladder</title>
+  <meta name="description" content="Flat-court Pong on an arcade cabinet. Beat five computer rivals, play the daily court, or share the keyboard with a friend. Leaderboard scores are checked by replaying the match.">
+  <link rel="icon" href="icon.svg">
+  <link rel="stylesheet" href="css/app.css">
+  <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+</head>
+<body>
+  <a class="skip" href="#play">Skip to the game</a>
+  <header class="top">
+    <h1><img src="icon.svg" alt="" width="34" height="34">Pong Classic</h1>
+    <div class="row">
+      <button class="btn small" id="sound" aria-pressed="true">Sound on</button>
+      <button class="btn small" id="view" aria-pressed="false">Flat screen</button>
+      <button class="btn" id="account">Sign in</button>
+    </div>
+  </header>
+  <main>
+    <section id="play" aria-label="Game">
+      <div class="stage" id="stage">
+        <canvas id="court" width="900" height="560" aria-label="Pong court"></canvas>
+        <div class="overlay" id="overlay"></div>
+      </div>
+      <div class="bar">
+        <p id="status" role="status">Pick a match to start.</p>
+        <div class="row" id="controls" hidden>
+          <button class="btn small" id="pause">Pause</button>
+          <button class="btn small" id="quit">Leave match</button>
+        </div>
+      </div>
+      <div class="pad" id="pad" hidden>
+        <button class="btn" data-dir="-1">Up</button><button class="btn" data-dir="1">Down</button>
+      </div>
+      <p class="keys">Move with <kbd>W</kbd> <kbd>S</kbd> or the arrow keys, or drag on the screen. <kbd>Space</kbd> pauses. In two player mode the right side uses the arrows.</p>
+    </section>
+    <aside class="side">
+      <section class="card" aria-labelledby="ladder-h"><h2 id="ladder-h">Arcade ladder</h2><ol id="ladder" class="ladder"></ol></section>
+      <section class="card" aria-labelledby="daily-h"><h2 id="daily-h">Today's court</h2><div id="daily"></div></section>
+      <section class="card" aria-labelledby="free-h"><h2 id="free-h">Free play</h2><form id="free"></form></section>
+      <section class="card" aria-labelledby="board-h"><h2 id="board-h">Leaderboard</h2><div id="board"></div></section>
+      <section class="card" aria-labelledby="record-h"><h2 id="record-h">Your record</h2><div id="record"></div></section>
+    </aside>
+  </main>
+  <noscript><p>Pong Classic needs JavaScript to run.</p></noscript>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

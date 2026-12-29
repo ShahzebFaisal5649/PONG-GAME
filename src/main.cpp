@@ -6,6 +6,7 @@
 #define NOMINMAX
 #include <windows.h>
 
+#include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -25,7 +26,7 @@ struct App {
     Game game;
     Stats stats;
     bool menu = true, paused = false, recorded = false;
-    Level level = Level::Medium;
+    Settings choice;
 } app;
 
 void fill(HDC dc, int l, int t, int r, int b, COLORREF c) {
@@ -57,8 +58,12 @@ void render(HDC dc) {
         text(dc, "PONG", 80, 120, cyan);
         text(dc, "[C]  Play the computer", 240, 30, fg);
         text(dc, "[P]  Two players", 282, 30, fg);
-        text(dc, "[D]  Watch a demo match", 324, 30, fg);
-        text(dc, std::string("[1/2/3]  Difficulty: ") + name(app.level), 380, 26, pink);
+        text(dc, "[W]  Watch the computer play itself", 324, 30, fg);
+        const Settings& c = app.choice;
+        text(dc, std::string("[1/2/3]  Difficulty: ") + name(c.level), 372, 24, pink);
+        text(dc, std::string("[A]  Arena: ") + name(c.arena), 398, 24, pink);
+        text(dc, std::string("[S]  Spin: ") + (c.spin ? "on" : "off") + "    [B]  Bonuses: " + (c.bonuses ? "on" : "off"),
+             424, 24, pink);
         const Stats& s = app.stats;
         text(dc, "Matches " + std::to_string(s.matches) + "   Won " + std::to_string(s.winsVsComputer) +
                      "   Lost " + std::to_string(s.lossesVsComputer) + "   Best rally " + std::to_string(s.bestRally),
@@ -71,11 +76,19 @@ void render(HDC dc) {
     text(dc, std::to_string(g.leftScore), 18, 72, cyan, kW / 2 - 90);
     text(dc, std::to_string(g.rightScore), 18, 72, pink, kW / 2 + 90);
 
-    const int half = static_cast<int>(kPaddleH / 2), inset = static_cast<int>(kPaddleInset),
-              pw = static_cast<int>(kPaddleW);
+    for (const Block& k : g.blocks())
+        fill(dc, static_cast<int>(k.x - k.w / 2), static_cast<int>(k.y - k.h / 2), static_cast<int>(k.x + k.w / 2),
+             static_cast<int>(k.y + k.h / 2), line);
+    if (g.token.kind != Bonus::None) {
+        const char* label = g.token.kind == Bonus::Wide ? "WIDE" : g.token.kind == Bonus::Slow ? "SLOW" : "SMALL";
+        text(dc, label, static_cast<int>(g.token.y) - 10, 20, fg, static_cast<int>(g.token.x));
+    }
+
+    const int inset = static_cast<int>(kPaddleInset), pw = static_cast<int>(kPaddleW);
     const int ly = static_cast<int>(g.leftY), ry = static_cast<int>(g.rightY);
-    fill(dc, inset, ly - half, inset + pw, ly + half, cyan);
-    fill(dc, kW - inset - pw, ry - half, kW - inset, ry + half, pink);
+    const int lh = static_cast<int>(g.leftHeight() / 2), rh = static_cast<int>(g.rightHeight() / 2);
+    fill(dc, inset, ly - lh, inset + pw, ly + lh, cyan);
+    fill(dc, kW - inset - pw, ry - rh, kW - inset, ry + rh, pink);
 
     HBRUSH brush = CreateSolidBrush(fg);
     HGDIOBJ oldBrush = SelectObject(dc, brush), oldPen = SelectObject(dc, GetStockObject(NULL_PEN));
@@ -85,14 +98,16 @@ void render(HDC dc) {
     SelectObject(dc, oldPen);
     DeleteObject(brush);
 
-    const std::string mode = g.mode == Mode::TwoPlayer ? "Two players"
-                             : g.mode == Mode::Demo ? "Demo: computer vs computer"
-                                                    : std::string("vs Computer (") + name(g.level) + ")";
-    text(dc, mode + "   first to " + std::to_string(g.target) + "   rally " + std::to_string(g.rally), kH - 34, 20, dim);
+    const Mode m = g.settings.mode;
+    const std::string mode = m == Mode::TwoPlayer ? "Two players"
+                             : m == Mode::Watch   ? "Computer vs computer"
+                                                  : std::string("vs Computer (") + name(g.settings.level) + ")";
+    text(dc, mode + "   first to " + std::to_string(g.settings.target) + "   rally " + std::to_string(g.rally), kH - 34,
+         20, dim);
 
     if (g.over()) {
-        const char* who = g.winner() < 0 ? (g.mode == Mode::VsComputer ? "You win!" : "Left player wins!")
-                          : (g.mode == Mode::VsComputer ? "Computer wins" : "Right player wins!");
+        const char* who = g.winner() < 0 ? (m == Mode::VsComputer ? "You win!" : "Left player wins!")
+                          : (m == Mode::VsComputer ? "Computer wins" : "Right player wins!");
         text(dc, who, 210, 60, fg);
         text(dc, "[R] rematch    [Esc] menu", 290, 26, dim);
     } else if (app.paused) {
@@ -101,7 +116,9 @@ void render(HDC dc) {
 }
 
 void start(Mode mode) {
-    app.game = Game(mode, app.level, 7, GetTickCount());
+    Settings s = app.choice;
+    s.mode = mode;
+    app.game = Game(s, GetTickCount());
     app.menu = app.paused = app.recorded = false;
 }
 
@@ -111,18 +128,22 @@ LRESULT CALLBACK windowProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
     }
     if (msg == WM_KEYDOWN) {
+        if (lp & (1L << 30)) return 0;  // ignore auto-repeat, or a held Space would flicker pause
         if (app.menu) {
             if (wp == 'C') start(Mode::VsComputer);
             else if (wp == 'P') start(Mode::TwoPlayer);
-            else if (wp == 'D') start(Mode::Demo);
-            else if (wp >= '1' && wp <= '3') app.level = static_cast<Level>(wp - '1');
+            else if (wp == 'W') start(Mode::Watch);
+            else if (wp >= '1' && wp <= '3') app.choice.level = static_cast<Level>(wp - '1');
+            else if (wp == 'A') app.choice.arena = static_cast<Arena>((static_cast<int>(app.choice.arena) + 1) % 3);
+            else if (wp == 'S') app.choice.spin = !app.choice.spin;
+            else if (wp == 'B') app.choice.bonuses = !app.choice.bonuses;
             else if (wp == VK_ESCAPE) DestroyWindow(hwnd);
         } else if (wp == VK_ESCAPE) {
             app.menu = true;
         } else if (wp == VK_SPACE) {
             app.paused = !app.paused;
         } else if (wp == 'R') {
-            start(app.game.mode);
+            start(app.game.settings.mode);
         }
         return 0;
     }
@@ -149,20 +170,21 @@ void tick(float dt, bool focused) {
     if (app.menu || app.paused) return;
     Input in;
     if (focused) {
-        const bool two = app.game.mode == Mode::TwoPlayer;
+        const bool two = app.game.settings.mode == Mode::TwoPlayer;
         in.left = down('S') - down('W');
         if (two) in.right = down(VK_DOWN) - down(VK_UP);
         else in.left = (down('S') || down(VK_DOWN)) - (down('W') || down(VK_UP));
     }
     app.game.step(dt, in);
-    if (app.game.over() && !app.recorded && app.game.mode != Mode::Demo) {
-        app.stats.record(app.game.winner(), app.game.mode == Mode::VsComputer, app.game.bestRally);
+    const Mode mode = app.game.settings.mode;
+    if (app.game.over() && !app.recorded && mode != Mode::Watch) {
+        app.stats.record(app.game.winner(), mode == Mode::VsComputer, app.game.bestRally);
         app.stats.save(kStatsFile);
         app.recorded = true;
     }
 }
 
-// Renders a demo match to numbered 24-bit BMP files without opening a window.
+// Renders a computer match to numbered 24-bit BMP files without opening a window.
 int capture(const std::string& dir, int frames) {
     BITMAPINFO info{};
     info.bmiHeader = {sizeof(BITMAPINFOHEADER), kW, kH, 1, 24, BI_RGB, 0, 0, 0, 0, 0};
@@ -177,7 +199,7 @@ int capture(const std::string& dir, int frames) {
     head.bfOffBits = sizeof(head) + sizeof(BITMAPINFOHEADER);
     head.bfSize = head.bfOffBits + size;
 
-    app.game = Game(Mode::Demo, Level::Medium, 7, 7);
+    app.game = Game(Mode::Watch, Level::Medium, 7, 7);
     for (int i = 0; i < frames; ++i) {
         app.menu = i < 40;  // show the menu briefly first
         if (!app.menu)
@@ -223,7 +245,8 @@ int main(int argc, char** argv) {
     if (!hwnd) return 1;
     ShowWindow(hwnd, SW_SHOW);
 
-    ULONGLONG last = GetTickCount64();
+    using Clock = std::chrono::steady_clock;  // GetTickCount only moves every 16 ms
+    Clock::time_point last = Clock::now();
     MSG msg{};
     while (msg.message != WM_QUIT) {
         if (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
@@ -231,12 +254,13 @@ int main(int argc, char** argv) {
             DispatchMessageW(&msg);
             continue;
         }
-        const ULONGLONG now = GetTickCount64();
-        if (now - last < 15) {
+        const Clock::time_point now = Clock::now();
+        const float elapsed = std::chrono::duration<float>(now - last).count();
+        if (elapsed < 0.008f) {
             Sleep(1);
             continue;
         }
-        tick(std::min(static_cast<float>(now - last) / 1000.f, 0.05f), GetForegroundWindow() == hwnd);
+        tick(std::min(elapsed, 0.05f), GetForegroundWindow() == hwnd);
         last = now;
         InvalidateRect(hwnd, nullptr, FALSE);
     }

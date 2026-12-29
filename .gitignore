@@ -2,3 +2,6 @@ pong.exe
 test_game
 test_game.exe
 pong_stats.txt
+web/node_modules
+web/.vercel
+.env*
