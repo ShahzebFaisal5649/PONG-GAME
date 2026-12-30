@@ -102,6 +102,7 @@ input[type=range] { border: 0; background: transparent; accent-color: var(--deep
 table { width: 100%; border-collapse: collapse; font-size: .84rem; margin: .5rem 0 .8rem; }
 th, td { text-align: left; padding: .35rem .4rem; border-bottom: 1px solid #9c937c; }
 td:last-child, th:last-child { text-align: right; }
+td:last-child .row { justify-content: flex-end; }
 tr.you { background: var(--bezel-hi); font-weight: 600; }
 #board select { max-width: 320px; }
 
