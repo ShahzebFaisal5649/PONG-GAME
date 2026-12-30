@@ -13,7 +13,7 @@ Live: https://pong-classic.vercel.app. Full documentation: [docs/PongClassic-Doc
 - **Free play:** level, court (open, stone posts, sliding gate), spin, bonus tokens, and a practice aim line; or watch the computer play itself
 - **Two players** on one keyboard, two gamepads or one touch screen
 - **Tournament night:** a random single-elimination bracket for two to eight people, kept on the device
-- **Replays:** the last twelve matches can be watched again with a position slider and 0.5x to 4x speed; each leaderboard entry's best run can be watched and shared as a link (`/#replay=ID`)
+- **Replays:** the last twelve matches can be watched again with a position slider and 0.5x to 4x speed; each leaderboard entry's best run can be watched, and shared with its **Copy link** button (`/#replay=ID`)
 - **Score sheet:** rally length point by point, where each goal was beaten, serves not returned, paddle travel
 - **Service menu:** rebind the keys, set the volume, switch scanlines, tube curve and phosphor glow
 - **Optional account:** leaderboards for each rival and the daily court

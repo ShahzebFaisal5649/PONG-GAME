@@ -135,7 +135,7 @@ async function start(kind, custom = null) {
 // Plays a recorded match again. entry: { setup, seed, mode, names, title, ticks }
 function watch(entry) {
   asked++;
-  begin({ kind: 'replay', mode: entry.mode, setup: entry.setup, seed: entry.seed, names: entry.names, title: entry.title, replay: entry.ticks, count: 0.8,
+  begin({ kind: 'replay', share: entry.share, mode: entry.mode, setup: entry.setup, seed: entry.seed, names: entry.names, title: entry.title, replay: entry.ticks, count: 0.8,
     game: newGame(entry.setup, entry.seed, entry.mode) });
   match.info = { ...court.info(entry.setup, entry.names[0].toUpperCase(), entry.names[1].toUpperCase()), tag: 'REPLAY' };
   const scrub = $('#scrub');
@@ -209,7 +209,8 @@ async function finish(s) {
     status.textContent = `Replay finished, ${s.leftScore} to ${s.rightScore}.`;
     showReport(m.report, m.names, m.title);
     return panel(h('h2', {}, 'End of replay'), h('p', { class: 'score' }, `${s.leftScore} : ${s.rightScore}`),
-      h('div', { class: 'row' }, h('button', { class: 'btn primary', onclick: () => seek(0) }, 'Watch again'), h('button', { class: 'btn', onclick: leave }, 'Close')));
+      h('div', { class: 'row' }, h('button', { class: 'btn primary', onclick: () => seek(0) }, 'Watch again'),
+        m.share ? h('button', { class: 'btn', onclick: () => copyReplay(m.share) }, 'Copy link') : null, h('button', { class: 'btn', onclick: leave }, 'Close')));
   }
   const won = s.winner < 0, points = m.game.score(), inputs = m.game.inputs();
   if (m.mode === 1) {
@@ -394,12 +395,18 @@ function history() {
     : h('p', { class: 'muted' }, 'Your last twelve matches are kept on this device, ready to watch again.'));
 }
 
+// A link that opens one leaderboard replay (read again at start up).
+async function copyReplay(id) {
+  const url = `${location.origin}${location.pathname}#replay=${id}`;
+  try { await navigator.clipboard.writeText(url); toast('Replay link copied'); } catch { window.prompt('Copy this replay link', url); }
+}
+
 async function watchScore(id) {
   try {
     const r = await api(`replay?id=${encodeURIComponent(id)}`);
     const setup = boardSetup(r.board, r.day);
     if (!setup) throw new Error('That replay is from a court that no longer exists.');
-    watch({ setup, seed: r.seed, mode: 1, names: [r.name, LADDER.find(x => x.id === r.board)?.rival || 'Daily'], title: `${r.name}, ${r.points} points`, ticks: readVerified(r.inputs) });
+    watch({ setup, seed: r.seed, mode: 1, names: [r.name, LADDER.find(x => x.id === r.board)?.rival || 'Daily'], title: `${r.name}, ${r.points} points`, ticks: readVerified(r.inputs), share: id });
     $('#play').scrollIntoView({ behavior: reduced(), block: 'start' });
   } catch (e) { toast(e.message, 'bad'); }
 }
@@ -414,7 +421,8 @@ async function leaderboard() {
     const rows = [...data.rows, ...(data.you ? [data.you] : [])];
     box.replaceChildren(select, rows.length ? h('table', {}, h('thead', {}, h('tr', {}, ['#', 'Player', 'Score', 'Points', 'Replay'].map(x => h('th', {}, x)))),
       h('tbody', {}, rows.map(r => h('tr', { class: r.you ? 'you' : null }, h('td', {}, String(r.rank)), h('td', {}, r.name), h('td', {}, `${r.left_score}-${r.right_score}`), h('td', {}, String(r.points)),
-        h('td', {}, r.replay ? h('button', { class: 'btn small', 'aria-label': `Watch ${r.name}'s run`, onclick: () => watchScore(r.score) }, 'Watch') : '')))))
+        h('td', {}, r.replay ? h('div', { class: 'row' }, h('button', { class: 'btn small', 'aria-label': `Watch ${r.name}'s run`, onclick: () => watchScore(r.score) }, 'Watch'),
+          h('button', { class: 'btn small', 'aria-label': `Copy a link to ${r.name}'s run`, onclick: () => copyReplay(r.score) }, 'Copy link')) : '')))))
       : h('p', { class: 'muted' }, 'No scores here yet. Sign in, win a ranked match and yours is the first.'),
     h('p', { class: 'muted' }, `The server replays each match before a score counts.${mine === 'daily' ? ' Replays of today\u2019s court open tomorrow, so nobody can copy a run.' : ''}`));
   } catch (e) { box.replaceChildren(select, h('p', { class: 'muted' }, e.message)); }
